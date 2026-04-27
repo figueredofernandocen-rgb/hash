@@ -1,0 +1,973 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Hashing — Transformación de Claves | Paradigmas de Programación</title>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:ital,wght@0,400;0,600;0,700;1,400&family=DM+Serif+Display:ital@0;1&display=swap" rel="stylesheet">
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+:root {
+  --bg:       #f5f0e8;
+  --bg2:      #ede8dc;
+  --bg3:      #e2dcd0;
+  --ink:      #1a1612;
+  --ink2:     #3d3730;
+  --ink3:     #7a7060;
+  --ink4:     #b0a898;
+  --border:   rgba(26,22,18,0.12);
+  --border-em:rgba(26,22,18,0.22);
+
+  --amber:    #c97d20;
+  --amber-l:  rgba(201,125,32,0.12);
+  --amber-bg: rgba(201,125,32,0.06);
+
+  --red:      #b83232;
+  --red-l:    rgba(184,50,50,0.12);
+
+  --green:    #2d7a4a;
+  --green-l:  rgba(45,122,74,0.12);
+
+  --blue:     #2460a8;
+  --blue-l:   rgba(36,96,168,0.1);
+
+  --mono: 'IBM Plex Mono', monospace;
+  --serif: 'DM Serif Display', serif;
+  --r: 8px;
+  --r-lg: 14px;
+}
+
+html { scroll-behavior: smooth; }
+
+body {
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--mono);
+  line-height: 1.6;
+  min-height: 100vh;
+}
+
+/* ── Noise texture overlay ── */
+body::after {
+  content: '';
+  position: fixed; inset: 0;
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.04'/%3E%3C/svg%3E");
+  pointer-events: none; z-index: 9999; opacity: 0.5;
+}
+
+/* ── Header ── */
+header {
+  border-bottom: 1px solid var(--border-em);
+  padding: 2.5rem 2rem 2rem;
+  background: linear-gradient(180deg, var(--bg2) 0%, var(--bg) 100%);
+  text-align: center;
+  position: relative;
+  overflow: hidden;
+}
+header::before {
+  content: 'H(k) = k mod N';
+  position: absolute; right: 3rem; top: 50%; transform: translateY(-50%);
+  font-size: 5rem; font-family: var(--serif); font-style: italic;
+  color: rgba(26,22,18,0.04); white-space: nowrap; pointer-events: none;
+  letter-spacing: -0.02em;
+}
+
+.badge {
+  display: inline-block; font-size: 10px; letter-spacing: 0.18em;
+  text-transform: uppercase; color: var(--amber); border: 1px solid var(--amber);
+  padding: 3px 12px; border-radius: 20px; margin-bottom: 1rem;
+  background: var(--amber-bg);
+}
+
+h1 {
+  font-family: var(--serif); font-size: clamp(1.8rem, 4vw, 2.8rem);
+  font-weight: 400; line-height: 1.1; color: var(--ink);
+  margin-bottom: 0.5rem;
+}
+h1 em { font-style: italic; color: var(--amber); }
+
+.header-sub {
+  font-size: 11px; color: var(--ink3); letter-spacing: 0.08em;
+}
+
+/* ── Layout ── */
+main {
+  max-width: 1140px; margin: 0 auto;
+  padding: 2rem 1.5rem 5rem;
+  display: flex; flex-direction: column; gap: 2rem;
+}
+
+/* ── Section titles ── */
+.section-label {
+  font-size: 9px; letter-spacing: 0.2em; text-transform: uppercase;
+  color: var(--ink4); margin-bottom: 0.75rem;
+  display: flex; align-items: center; gap: 10px;
+}
+.section-label::after {
+  content: ''; flex: 1; height: 1px; background: var(--border);
+}
+
+/* ── Card ── */
+.card {
+  background: var(--bg);
+  border: 1px solid var(--border-em);
+  border-radius: var(--r-lg);
+  overflow: hidden;
+}
+.card-header {
+  padding: 1rem 1.5rem;
+  border-bottom: 1px solid var(--border);
+  background: var(--bg2);
+  display: flex; align-items: center; justify-content: space-between;
+  flex-wrap: wrap; gap: 0.5rem;
+}
+.card-title { font-size: 13px; font-weight: 600; color: var(--ink); }
+.card-body { padding: 1.5rem; }
+
+/* ── Theory grid ── */
+.theory-grid {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(220px,1fr)); gap: 1rem;
+}
+.theory-card {
+  background: var(--bg2);
+  border: 1px solid var(--border);
+  border-radius: var(--r); padding: 1rem 1.1rem;
+  position: relative; overflow: hidden;
+}
+.theory-card::before {
+  content: attr(data-num);
+  position: absolute; right: 0.75rem; top: 0.5rem;
+  font-family: var(--serif); font-size: 2.5rem; font-style: italic;
+  color: rgba(26,22,18,0.06); line-height: 1;
+}
+.theory-card h4 { font-size: 11px; font-weight: 600; color: var(--amber); margin-bottom: 0.4rem; letter-spacing: 0.06em; text-transform: uppercase; }
+.theory-card p { font-size: 11px; color: var(--ink2); line-height: 1.65; }
+
+/* ── Controls ── */
+.controls {
+  background: var(--bg2);
+  border: 1px solid var(--border-em);
+  border-radius: var(--r-lg); padding: 1.5rem;
+  display: flex; flex-wrap: wrap; gap: 1.25rem; align-items: flex-end;
+}
+.ctrl-group { display: flex; flex-direction: column; gap: 5px; }
+.ctrl-label { font-size: 9px; letter-spacing: 0.15em; text-transform: uppercase; color: var(--ink3); }
+
+input[type="number"], input[type="text"], select {
+  background: var(--bg); border: 1px solid var(--border-em);
+  border-radius: var(--r); padding: 8px 12px;
+  font-family: var(--mono); font-size: 13px; font-weight: 600; color: var(--ink);
+  outline: none; transition: border-color 0.2s;
+  min-width: 100px;
+}
+input:focus, select:focus { border-color: var(--amber); }
+
+.btn {
+  padding: 8px 18px; border-radius: var(--r);
+  border: 1px solid var(--border-em);
+  font-family: var(--mono); font-size: 11px; font-weight: 600;
+  letter-spacing: 0.08em; cursor: pointer;
+  transition: all 0.18s; white-space: nowrap;
+}
+.btn-primary { background: var(--amber); color: #fff; border-color: var(--amber); }
+.btn-primary:hover { background: #b06a15; box-shadow: 0 3px 14px rgba(201,125,32,0.35); }
+.btn-secondary { background: transparent; color: var(--ink2); }
+.btn-secondary:hover { background: var(--bg3); }
+.btn:disabled { opacity: 0.35; cursor: default; }
+
+.prime-note {
+  font-size: 10px; color: var(--ink3); font-style: italic;
+  display: flex; align-items: center; gap: 6px; flex-wrap: wrap;
+}
+.prime-badge {
+  background: var(--amber-l); color: var(--amber);
+  border: 1px solid var(--amber); border-radius: 20px;
+  padding: 1px 10px; font-size: 10px; font-style: normal; font-weight: 600;
+}
+
+/* ── Animation area ── */
+.anim-area {
+  display: grid; grid-template-columns: 1fr auto 1fr; gap: 0; align-items: start;
+  border: 1px solid var(--border-em); border-radius: var(--r-lg);
+  overflow: hidden; background: var(--bg);
+}
+@media (max-width: 760px) {
+  .anim-area { grid-template-columns: 1fr; }
+  .anim-arrow { transform: rotate(90deg); margin: 0 auto; }
+}
+
+.anim-section { padding: 1.5rem; }
+.anim-label {
+  font-size: 9px; letter-spacing: 0.18em; text-transform: uppercase;
+  color: var(--ink4); margin-bottom: 1rem;
+}
+
+/* ── Key input display ── */
+.key-display {
+  background: var(--bg2); border: 1px solid var(--border);
+  border-radius: var(--r); padding: 1rem 1.25rem;
+  display: flex; flex-direction: column; gap: 4px;
+}
+.key-val { font-size: 2rem; font-weight: 700; color: var(--ink); line-height: 1; }
+.key-label { font-size: 10px; color: var(--ink3); }
+
+/* ── Function step ── */
+.anim-arrow {
+  background: var(--bg2); border-left: 1px solid var(--border); border-right: 1px solid var(--border);
+  padding: 1.5rem 1rem;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 0.75rem; min-width: 200px;
+}
+.formula-box {
+  background: var(--bg); border: 1px dashed var(--border-em);
+  border-radius: var(--r); padding: 0.75rem 1rem;
+  text-align: center; width: 100%;
+}
+.formula { font-size: 15px; font-weight: 700; color: var(--amber); letter-spacing: 0.02em; }
+.formula-detail { font-size: 11px; color: var(--ink3); margin-top: 4px; }
+
+.steps-list { display: flex; flex-direction: column; gap: 6px; width: 100%; }
+.step-item {
+  background: var(--bg); border: 1px solid var(--border);
+  border-radius: 6px; padding: 6px 10px;
+  font-size: 11px; color: var(--ink2);
+  display: flex; align-items: center; gap: 8px;
+  transition: background 0.3s, border-color 0.3s;
+  opacity: 0.45;
+}
+.step-item.active {
+  background: var(--amber-l); border-color: var(--amber);
+  color: var(--ink); opacity: 1;
+  box-shadow: 0 2px 8px rgba(201,125,32,0.18);
+}
+.step-item.done { opacity: 0.7; }
+.step-item.collision {
+  background: var(--red-l); border-color: var(--red); color: var(--red); opacity: 1;
+}
+.step-num {
+  width: 18px; height: 18px; border-radius: 50%;
+  background: var(--bg2); border: 1px solid var(--border);
+  display: flex; align-items: center; justify-content: center;
+  font-size: 9px; font-weight: 700; flex-shrink: 0; color: var(--ink3);
+}
+.step-item.active .step-num { background: var(--amber); color: #fff; border-color: var(--amber); }
+
+/* ── Hash table visualization ── */
+.result-section { padding: 1.5rem; }
+
+.hash-result-box {
+  background: var(--bg2); border: 1px solid var(--border);
+  border-radius: var(--r); padding: 1rem 1.25rem;
+  margin-bottom: 1rem;
+  min-height: 60px;
+}
+.result-formula { font-size: 13px; color: var(--ink2); margin-bottom: 4px; }
+.result-addr {
+  font-size: 2rem; font-weight: 700;
+  transition: color 0.4s;
+}
+.result-addr.ok { color: var(--green); }
+.result-addr.collision { color: var(--red); }
+
+/* ── Hash Table Grid ── */
+.table-wrapper { overflow-x: auto; }
+.hash-table-grid {
+  display: flex; flex-direction: column; gap: 3px;
+  min-width: max-content;
+}
+.ht-row {
+  display: flex; align-items: center; gap: 6px;
+}
+.ht-idx {
+  width: 36px; text-align: right; font-size: 10px; color: var(--ink4);
+  flex-shrink: 0;
+}
+.ht-slot {
+  height: 32px; min-width: 80px; flex: 1;
+  border: 1px solid var(--border); border-radius: 5px;
+  background: var(--bg2);
+  display: flex; align-items: center; justify-content: center;
+  font-size: 12px; font-weight: 600; color: var(--ink3);
+  transition: all 0.4s; position: relative;
+  overflow: hidden;
+}
+.ht-slot.occupied { background: var(--bg); color: var(--ink); border-color: var(--border-em); }
+.ht-slot.active {
+  background: var(--amber-l); border-color: var(--amber); color: var(--amber);
+  box-shadow: 0 0 0 2px rgba(201,125,32,0.2);
+  transform: scaleX(1.02);
+}
+.ht-slot.collision-slot {
+  background: var(--red-l); border-color: var(--red); color: var(--red);
+  box-shadow: 0 0 0 2px rgba(184,50,50,0.2);
+}
+.ht-slot.resolved {
+  background: var(--green-l); border-color: var(--green); color: var(--green);
+}
+.ht-slot.probe {
+  background: var(--blue-l); border-color: var(--blue); color: var(--blue);
+}
+
+.ht-key { font-size: 9px; color: var(--ink4); margin-left: 6px; }
+
+/* ── Collision section ── */
+.collision-box {
+  border: 1px solid var(--red); border-radius: var(--r);
+  background: var(--red-l); padding: 1rem 1.25rem;
+  display: none;
+}
+.collision-box.visible { display: block; }
+.collision-title { font-size: 11px; font-weight: 700; color: var(--red); margin-bottom: 0.5rem; letter-spacing: 0.06em; }
+.collision-detail { font-size: 11px; color: var(--ink2); line-height: 1.65; }
+.collision-detail strong { color: var(--red); }
+
+.resolution-box {
+  border: 1px solid var(--green); border-radius: var(--r);
+  background: var(--green-l); padding: 1rem 1.25rem;
+  display: none; margin-top: 0.75rem;
+}
+.resolution-box.visible { display: block; }
+.resolution-title { font-size: 11px; font-weight: 700; color: var(--green); margin-bottom: 0.5rem; }
+.resolution-detail { font-size: 11px; color: var(--ink2); line-height: 1.65; }
+.resolution-detail strong { color: var(--green); }
+
+/* ── Multi-insert panel ── */
+.multi-area {
+  display: grid; grid-template-columns: 1fr 1.5fr; gap: 1.5rem; align-items: start;
+}
+@media (max-width: 720px) { .multi-area { grid-template-columns: 1fr; } }
+
+.insert-list {
+  display: flex; flex-direction: column; gap: 6px; max-height: 360px; overflow-y: auto;
+}
+.insert-item {
+  display: flex; align-items: center; gap: 8px;
+  background: var(--bg2); border: 1px solid var(--border);
+  border-radius: 6px; padding: 6px 10px; font-size: 11px;
+  transition: all 0.3s;
+}
+.insert-item.inserted { border-color: var(--green); background: var(--green-l); }
+.insert-item.collision-item { border-color: var(--red); background: var(--red-l); }
+.insert-item.probed { border-color: var(--blue); background: var(--blue-l); }
+.ins-key { font-weight: 700; color: var(--ink); min-width: 60px; }
+.ins-arrow { color: var(--ink4); font-size: 10px; }
+.ins-addr { font-weight: 700; color: var(--amber); }
+.ins-status { font-size: 10px; margin-left: auto; }
+.ins-status.ok { color: var(--green); }
+.ins-status.col { color: var(--red); }
+.ins-status.prb { color: var(--blue); }
+
+/* ── Collision resolution tabs ── */
+.tabs { display: flex; gap: 4px; margin-bottom: 1rem; flex-wrap: wrap; }
+.tab {
+  padding: 5px 14px; border-radius: 20px; font-size: 10px; font-weight: 600;
+  letter-spacing: 0.08em; cursor: pointer;
+  border: 1px solid var(--border-em); background: transparent;
+  color: var(--ink3); font-family: var(--mono); transition: all 0.18s;
+}
+.tab.active { background: var(--amber); color: #fff; border-color: var(--amber); }
+
+/* ── Big hash table for multi ── */
+.big-table { display: flex; flex-wrap: wrap; gap: 4px; }
+.bt-slot {
+  width: 64px; height: 52px; border: 1px solid var(--border);
+  border-radius: 6px; background: var(--bg2);
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 1px; transition: all 0.4s; font-size: 12px;
+}
+.bt-slot .bt-idx { font-size: 8px; color: var(--ink4); }
+.bt-slot .bt-val { font-weight: 700; color: var(--ink3); font-size: 13px; }
+.bt-slot.occ { background: var(--bg); border-color: var(--border-em); }
+.bt-slot.occ .bt-val { color: var(--ink); }
+.bt-slot.col-sl { background: var(--red-l); border-color: var(--red); }
+.bt-slot.col-sl .bt-val { color: var(--red); }
+.bt-slot.pro-sl { background: var(--blue-l); border-color: var(--blue); }
+.bt-slot.pro-sl .bt-val { color: var(--blue); }
+.bt-slot.res-sl { background: var(--green-l); border-color: var(--green); }
+.bt-slot.res-sl .bt-val { color: var(--green); }
+
+/* ── Stats strip ── */
+.stats-strip {
+  display: flex; gap: 1rem; flex-wrap: wrap;
+  background: var(--bg2); border: 1px solid var(--border);
+  border-radius: var(--r); padding: 0.75rem 1.25rem; margin-top: 1rem;
+}
+.stat-item { display: flex; flex-direction: column; gap: 2px; min-width: 80px; }
+.si-label { font-size: 9px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--ink4); }
+.si-val { font-size: 1.3rem; font-weight: 700; color: var(--ink); }
+.si-val.amber { color: var(--amber); }
+.si-val.red { color: var(--red); }
+.si-val.green { color: var(--green); }
+
+/* ── Scrollbar ── */
+::-webkit-scrollbar { width: 5px; height: 5px; }
+::-webkit-scrollbar-track { background: var(--bg2); }
+::-webkit-scrollbar-thumb { background: var(--border-em); border-radius: 4px; }
+
+/* ── Animations ── */
+@keyframes slideIn { from { opacity:0; transform:translateY(12px); } to { opacity:1; transform:translateY(0); } }
+@keyframes pulse { 0%,100%{box-shadow:0 0 0 0 rgba(201,125,32,0.4)} 50%{box-shadow:0 0 0 6px rgba(201,125,32,0)} }
+.pulse { animation: pulse 1.2s ease infinite; }
+
+.card, .controls, .anim-area { animation: slideIn 0.4s ease both; }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="badge">Paradigmas de Programación · Estructuras de Datos</div>
+  <h1>Búsqueda por <em>Transformación de Claves</em></h1>
+  <p class="header-sub">Hashing · Tablas Hash · Resolución de Colisiones · O(1)</p>
+</header>
+
+<main>
+
+  <!-- ── Theory ── -->
+  <div>
+    <div class="section-label">Fundamentos teóricos</div>
+    <div class="theory-grid">
+      <div class="theory-card" data-num="1">
+        <h4>Sin ordenamiento previo</h4>
+        <p>No es necesario tener los elementos ordenados. Acceso en tiempo constante O(1) independiente del tamaño del arreglo.</p>
+      </div>
+      <div class="theory-card" data-num="2">
+        <h4>Tabla Hash / Slot</h4>
+        <p>Estructura que almacena elementos en posiciones llamadas <em>slots</em>. Cada clave tiene un índice calculado por la función hash.</p>
+      </div>
+      <div class="theory-card" data-num="3">
+        <h4>Función Hash H(k)</h4>
+        <p>H : K → [0, N−1]. Convierte una clave en un índice válido del vector. <strong>H(k) = k mod N</strong></p>
+      </div>
+      <div class="theory-card" data-num="4">
+        <h4>Colisión</h4>
+        <p>Ocurre cuando H(k₁) = H(k₂) para k₁ ≠ k₂. Se resuelve eligiendo N primo o con sondeo lineal / cuadrático.</p>
+      </div>
+      <div class="theory-card" data-num="5">
+        <h4>N primo reduce colisiones</h4>
+        <p>Para distribución uniforme, N debe ser primo o divisible en pocos factores. Se elige el primo más cercano al N original.</p>
+      </div>
+      <div class="theory-card" data-num="6">
+        <h4>Sondeo lineal</h4>
+        <p>Ante colisión: H'(k) = (H(k) + i) mod N para i = 1, 2, 3... hasta encontrar slot libre.</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── Demo 1: Single key ── -->
+  <div>
+    <div class="section-label">Demo 1 · Insertar una clave</div>
+    <div class="controls">
+      <div class="ctrl-group">
+        <span class="ctrl-label">Clave k</span>
+        <input type="number" id="demoKey" value="7259" min="1" max="99999" />
+      </div>
+      <div class="ctrl-group">
+        <span class="ctrl-label">Tamaño tabla N</span>
+        <input type="number" id="demoN" value="100" min="5" max="200" />
+      </div>
+      <div class="ctrl-group">
+        <span class="ctrl-label">Usar primo cercano</span>
+        <select id="demoUsePrime">
+          <option value="0">No — usar N exacto</option>
+          <option value="1">Sí — ajustar a primo</option>
+        </select>
+      </div>
+      <button class="btn btn-primary" onclick="runSingleDemo()">▶ Calcular H(k)</button>
+      <div class="prime-note" id="primeNote"></div>
+    </div>
+
+    <div class="anim-area" style="margin-top:1rem">
+      <!-- Left: key -->
+      <div class="anim-section">
+        <div class="anim-label">Clave de entrada</div>
+        <div class="key-display">
+          <div class="key-val" id="dKeyVal">7259</div>
+          <div class="key-label">k = clave entera</div>
+        </div>
+        <div style="margin-top:1rem;display:flex;flex-direction:column;gap:6px">
+          <div style="font-size:10px;color:var(--ink3);margin-bottom:4px">Representación binaria</div>
+          <div style="font-size:10px;color:var(--amber);font-weight:600;word-break:break-all" id="dKeyBin">—</div>
+        </div>
+      </div>
+
+      <!-- Middle: function -->
+      <div class="anim-arrow">
+        <div class="anim-label" style="text-align:center">Función Hash</div>
+        <div class="formula-box">
+          <div class="formula" id="dFormula">H(k) = k mod N</div>
+          <div class="formula-detail" id="dFormulaFull">—</div>
+        </div>
+        <div class="steps-list" id="dStepsList">
+          <div class="step-item" data-step="0">
+            <div class="step-num">1</div>
+            <span>Leer clave k</span>
+          </div>
+          <div class="step-item" data-step="1">
+            <div class="step-num">2</div>
+            <span>Calcular k mod N</span>
+          </div>
+          <div class="step-item" data-step="2">
+            <div class="step-num">3</div>
+            <span>Verificar colisión</span>
+          </div>
+          <div class="step-item" data-step="3">
+            <div class="step-num">4</div>
+            <span>Insertar en tabla</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Right: table + result -->
+      <div class="result-section">
+        <div class="anim-label">Resultado → Tabla Hash</div>
+        <div class="hash-result-box">
+          <div class="result-formula" id="dResultFormula">H(?) = ?</div>
+          <div class="result-addr" id="dResultAddr">–</div>
+        </div>
+        <div class="collision-box" id="dCollisionBox">
+          <div class="collision-title">⚠ COLISIÓN DETECTADA</div>
+          <div class="collision-detail" id="dCollisionDetail">—</div>
+        </div>
+        <div class="resolution-box" id="dResolutionBox">
+          <div class="resolution-title">✓ Colisión resuelta con N primo</div>
+          <div class="resolution-detail" id="dResolutionDetail">—</div>
+        </div>
+        <div style="margin-top:1rem">
+          <div class="table-wrapper">
+            <div class="hash-table-grid" id="dHashTable"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── Demo 2: Multi insert ── -->
+  <div>
+    <div class="section-label">Demo 2 · Inserción múltiple y colisiones</div>
+    <div class="card">
+      <div class="card-header">
+        <div class="card-title">Tabla Hash interactiva — inserta varias claves y observa colisiones</div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <div class="ctrl-group">
+            <span class="ctrl-label">Tamaño N</span>
+            <input type="number" id="multiN" value="13" min="5" max="30" style="width:80px" onchange="resetMulti()"/>
+          </div>
+          <div class="ctrl-group">
+            <span class="ctrl-label">Resolución</span>
+            <select id="multiMethod" style="width:160px">
+              <option value="linear">Sondeo lineal</option>
+              <option value="quadratic">Sondeo cuadrático</option>
+              <option value="none">Sin resolución (rechazar)</option>
+            </select>
+          </div>
+        </div>
+      </div>
+      <div class="card-body">
+        <div class="multi-area">
+          <div>
+            <div style="display:flex;gap:8px;margin-bottom:1rem;flex-wrap:wrap">
+              <input type="number" id="insertKey" placeholder="Clave k" min="1" style="width:110px" />
+              <button class="btn btn-primary" onclick="insertKey()">+ Insertar</button>
+              <button class="btn btn-secondary" onclick="insertRandom()">↺ Aleatorio</button>
+              <button class="btn btn-secondary" onclick="resetMulti()">✕ Limpiar</button>
+            </div>
+            <div class="insert-list" id="insertList">
+              <div style="font-size:11px;color:var(--ink4);padding:8px">Sin elementos insertados aún...</div>
+            </div>
+            <div class="stats-strip" id="multiStats">
+              <div class="stat-item"><div class="si-label">Insertados</div><div class="si-val amber" id="stInserted">0</div></div>
+              <div class="stat-item"><div class="si-label">Colisiones</div><div class="si-val red" id="stCollisions">0</div></div>
+              <div class="stat-item"><div class="si-label">Slots libres</div><div class="si-val green" id="stFree">13</div></div>
+              <div class="stat-item"><div class="si-label">Factor de carga</div><div class="si-val" id="stLoad">0%</div></div>
+            </div>
+          </div>
+          <div>
+            <div style="font-size:9px;letter-spacing:0.15em;text-transform:uppercase;color:var(--ink4);margin-bottom:0.75rem">
+              Tabla Hash — N = <span id="multiNLabel">13</span>
+            </div>
+            <div class="big-table" id="bigTable"></div>
+            <div style="margin-top:0.75rem;display:flex;gap:12px;flex-wrap:wrap;font-size:10px">
+              <span style="display:flex;align-items:center;gap:5px;color:var(--ink3)"><span style="width:10px;height:10px;background:var(--bg2);border:1px solid var(--border);border-radius:2px;display:inline-block"></span>Vacío</span>
+              <span style="display:flex;align-items:center;gap:5px;color:var(--ink3)"><span style="width:10px;height:10px;background:var(--amber-l);border:1px solid var(--amber);border-radius:2px;display:inline-block"></span>Ocupado</span>
+              <span style="display:flex;align-items:center;gap:5px;color:var(--red)"><span style="width:10px;height:10px;background:var(--red-l);border:1px solid var(--red);border-radius:2px;display:inline-block"></span>Colisión → desplazado</span>
+              <span style="display:flex;align-items:center;gap:5px;color:var(--blue)"><span style="width:10px;height:10px;background:var(--blue-l);border:1px solid var(--blue);border-radius:2px;display:inline-block"></span>Sondeo</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── Example from theory: 7259 vs 9359 ── -->
+  <div>
+    <div class="section-label">Ejemplo del libro de cátedra</div>
+    <div class="card">
+      <div class="card-header">
+        <div class="card-title">k₁ = 7259 y k₂ = 9359 · Demostración de colisión y resolución con N primo</div>
+      </div>
+      <div class="card-body">
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:1.5rem">
+
+          <div>
+            <div style="font-size:10px;letter-spacing:0.12em;text-transform:uppercase;color:var(--amber);margin-bottom:0.75rem;font-weight:600">N = 100 (no primo → colisión)</div>
+            <div style="display:flex;flex-direction:column;gap:8px">
+              <div style="background:var(--bg2);border:1px solid var(--border);border-radius:var(--r);padding:0.75rem 1rem">
+                <div style="font-size:11px;color:var(--ink3)">H(7259) = 7259 mod 100</div>
+                <div style="font-size:1.5rem;font-weight:700;color:var(--amber)">= 59</div>
+              </div>
+              <div style="background:var(--bg2);border:1px solid var(--border);border-radius:var(--r);padding:0.75rem 1rem">
+                <div style="font-size:11px;color:var(--ink3)">H(9359) = 9359 mod 100</div>
+                <div style="font-size:1.5rem;font-weight:700;color:var(--amber)">= 59</div>
+              </div>
+              <div style="background:var(--red-l);border:1px solid var(--red);border-radius:var(--r);padding:0.75rem 1rem">
+                <div style="font-size:11px;font-weight:700;color:var(--red)">⚠ COLISIÓN: ambas claves → slot [59]</div>
+                <div style="font-size:10px;color:var(--ink2);margin-top:4px">100 = 2² × 5² → muchos divisores comunes</div>
+              </div>
+            </div>
+          </div>
+
+          <div>
+            <div style="font-size:10px;letter-spacing:0.12em;text-transform:uppercase;color:var(--green);margin-bottom:0.75rem;font-weight:600">N = 97 (primo → sin colisión)</div>
+            <div style="display:flex;flex-direction:column;gap:8px">
+              <div style="background:var(--bg2);border:1px solid var(--border);border-radius:var(--r);padding:0.75rem 1rem">
+                <div style="font-size:11px;color:var(--ink3)">H(7259) = 7259 mod 97</div>
+                <div style="font-size:1.5rem;font-weight:700;color:var(--green)">= 81</div>
+                <div style="font-size:10px;color:var(--ink3);margin-top:2px">7259 = 74×97 + 81 ✓</div>
+              </div>
+              <div style="background:var(--bg2);border:1px solid var(--border);border-radius:var(--r);padding:0.75rem 1rem">
+                <div style="font-size:11px;color:var(--ink3)">H(9359) = 9359 mod 97</div>
+                <div style="font-size:1.5rem;font-weight:700;color:var(--green)">= 47</div>
+                <div style="font-size:10px;color:var(--ink3);margin-top:2px">9359 = 96×97 + 47 ✓</div>
+              </div>
+              <div style="background:var(--green-l);border:1px solid var(--green);border-radius:var(--r);padding:0.75rem 1rem">
+                <div style="font-size:11px;font-weight:700;color:var(--green)">✓ SIN COLISIÓN: slots distintos [81] y [47]</div>
+                <div style="font-size:10px;color:var(--ink2);margin-top:4px">97 es primo → mejor distribución uniforme</div>
+              </div>
+            </div>
+          </div>
+
+          <div>
+            <div style="font-size:10px;letter-spacing:0.12em;text-transform:uppercase;color:var(--ink3);margin-bottom:0.75rem;font-weight:600">Primos cercanos a N común</div>
+            <div class="table-wrapper">
+              <table style="width:100%;border-collapse:collapse;font-size:11px">
+                <thead>
+                  <tr style="border-bottom:1px solid var(--border)">
+                    <th style="text-align:left;padding:5px 8px;color:var(--ink3);font-weight:600">N original</th>
+                    <th style="text-align:left;padding:5px 8px;color:var(--ink3);font-weight:600">Primo cercano</th>
+                    <th style="text-align:left;padding:5px 8px;color:var(--ink3);font-weight:600">Usar</th>
+                  </tr>
+                </thead>
+                <tbody id="primeTable">
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+        </div>
+      </div>
+    </div>
+  </div>
+
+</main>
+
+<script>
+// ── Utilities ─────────────────────────────────────────────────────────
+function isPrime(n) {
+  if (n < 2) return false;
+  if (n === 2) return true;
+  if (n % 2 === 0) return false;
+  for (let i = 3; i <= Math.sqrt(n); i += 2) if (n % i === 0) return false;
+  return true;
+}
+
+function nearestPrime(n) {
+  if (isPrime(n)) return n;
+  let lo = n - 1, hi = n + 1;
+  while (true) {
+    if (lo >= 2 && isPrime(lo)) return lo;
+    if (isPrime(hi)) return hi;
+    lo--; hi++;
+  }
+}
+
+function toBinary(n) {
+  return n.toString(2).padStart(16, '0').replace(/(.{4})/g, '$1 ').trim();
+}
+
+// ── Prime table ───────────────────────────────────────────────────────
+(function buildPrimeTable() {
+  const tbody = document.getElementById('primeTable');
+  const candidates = [10,20,50,100,200,500,1000];
+  tbody.innerHTML = candidates.map(n => {
+    const p = nearestPrime(n - (isPrime(n) ? 0 : 1));
+    const recP = isPrime(n) ? n : (isPrime(n-1) ? n-1 : nearestPrime(n));
+    return `<tr style="border-bottom:1px solid var(--border)">
+      <td style="padding:5px 8px;color:var(--ink)">${n}</td>
+      <td style="padding:5px 8px;color:${isPrime(n)?'var(--green)':'var(--red)'}">${isPrime(n)?n:nearestPrime(n)} ${isPrime(n)?'(ya primo)':''}</td>
+      <td style="padding:5px 8px;color:var(--amber);font-weight:600">${nearestPrime(n)}</td>
+    </tr>`;
+  }).join('');
+})();
+
+// ── Demo 1: Single key ─────────────────────────────────────────────────
+let demoState = { inserted: [] };
+
+function buildSmallTable(N, highlightSlot, collisionSlot, resolvedSlot) {
+  const grid = document.getElementById('dHashTable');
+  const rows = Math.min(N, 20);
+  grid.innerHTML = '';
+  for (let i = 0; i < rows; i++) {
+    const row = document.createElement('div');
+    row.className = 'ht-row';
+    const occupied = demoState.inserted.find(x => x.slot === i);
+    let slotClass = 'ht-slot';
+    let label = '—';
+    if (i === collisionSlot && collisionSlot >= 0) { slotClass += ' collision-slot'; }
+    else if (i === resolvedSlot && resolvedSlot >= 0) { slotClass += ' resolved'; }
+    else if (i === highlightSlot) { slotClass += ' active pulse'; }
+    else if (occupied) { slotClass += ' occupied'; }
+    if (occupied) label = occupied.key;
+    row.innerHTML = `<div class="ht-idx">[${i}]</div><div class="${slotClass}">${label}${occupied?`<span class="ht-key">k=${occupied.key}</span>`:''}</div>`;
+    grid.appendChild(row);
+  }
+  if (N > 20) {
+    const more = document.createElement('div');
+    more.style.cssText = 'font-size:10px;color:var(--ink4);text-align:center;padding:4px';
+    more.textContent = `... y ${N - 20} slots más`;
+    grid.appendChild(more);
+  }
+}
+
+function runSingleDemo() {
+  const k = parseInt(document.getElementById('demoKey').value);
+  const N = parseInt(document.getElementById('demoN').value);
+  const usePrime = document.getElementById('demoUsePrime').value === '1';
+
+  if (isNaN(k) || isNaN(N) || N < 2) return;
+
+  const prime = nearestPrime(N);
+  const effectiveN = usePrime ? prime : N;
+
+  // Prime note
+  const pNote = document.getElementById('primeNote');
+  if (usePrime && prime !== N) {
+    pNote.innerHTML = `Ajustado: N=${N} → primo más cercano: <span class="prime-badge">${prime}</span>`;
+  } else if (!usePrime && !isPrime(N)) {
+    pNote.innerHTML = `⚠ N=${N} no es primo. Primo cercano: <span class="prime-badge">${prime}</span>`;
+  } else {
+    pNote.innerHTML = `<span class="prime-badge">N=${N} es primo ✓</span>`;
+  }
+
+  document.getElementById('dKeyVal').textContent = k;
+  document.getElementById('dKeyBin').textContent = toBinary(k);
+  document.getElementById('dFormula').textContent = `H(k) = k mod ${effectiveN}`;
+  document.getElementById('dFormulaFull').textContent = `${k} mod ${effectiveN} = ${k % effectiveN}`;
+
+  const addr = k % effectiveN;
+  const collision = demoState.inserted.find(x => x.slot === addr);
+
+  // Animate steps
+  const stepItems = document.querySelectorAll('#dStepsList .step-item');
+  stepItems.forEach((el, i) => {
+    el.className = 'step-item';
+    setTimeout(() => {
+      stepItems.forEach((e,j) => { if(j<i) e.className='step-item done'; });
+      el.className = i===2 && collision ? 'step-item active collision' : 'step-item active';
+    }, i * 500);
+  });
+
+  setTimeout(() => {
+    stepItems.forEach(el => el.className='step-item done');
+    document.getElementById('dResultFormula').textContent = `H(${k}) = ${k} mod ${effectiveN}`;
+    const addrEl = document.getElementById('dResultAddr');
+
+    const collBox = document.getElementById('dCollisionBox');
+    const resBox = document.getElementById('dResolutionBox');
+
+    if (collision) {
+      addrEl.textContent = `→ [${addr}] ⚠ COLISIÓN`;
+      addrEl.className = 'result-addr collision';
+      collBox.className = 'collision-box visible';
+      document.getElementById('dCollisionDetail').innerHTML =
+        `La clave <strong>k=${k}</strong> genera la dirección <strong>[${addr}]</strong>, pero ya está ocupada por la clave <strong>k=${collision.key}</strong>.<br>Solución: elegir N primo o aplicar sondeo lineal.`;
+
+      if (usePrime && prime !== N) {
+        const newAddr = k % prime;
+        const stillCollision = demoState.inserted.find(x => x.slot === newAddr);
+        resBox.className = 'resolution-box visible';
+        document.getElementById('dResolutionDetail').innerHTML =
+          `Con N=${prime} (primo): H(${k}) = ${k} mod ${prime} = <strong>${newAddr}</strong><br>Nueva dirección: <strong>[${newAddr}]</strong> ${stillCollision ? '⚠ aún hay colisión' : '✓ sin colisión'}`;
+        buildSmallTable(effectiveN, addr, addr, newAddr);
+      } else {
+        resBox.className = 'resolution-box';
+        buildSmallTable(effectiveN, addr, addr, -1);
+      }
+    } else {
+      addrEl.textContent = `→ [${addr}]`;
+      addrEl.className = 'result-addr ok';
+      collBox.className = 'collision-box';
+      resBox.className = 'resolution-box';
+      demoState.inserted.push({ key: k, slot: addr });
+      buildSmallTable(effectiveN, addr, -1, -1);
+    }
+  }, 2200);
+}
+
+// ── Demo 2: Multi insert ───────────────────────────────────────────────
+let multiTable = {};
+let multiInserted = 0;
+let multiCollisions = 0;
+let multiLog = [];
+
+function getMultiN() { return parseInt(document.getElementById('multiN').value) || 13; }
+function getMethod() { return document.getElementById('multiMethod').value; }
+
+function resetMulti() {
+  const N = getMultiN();
+  multiTable = {};
+  multiInserted = 0;
+  multiCollisions = 0;
+  multiLog = [];
+  document.getElementById('insertList').innerHTML = '<div style="font-size:11px;color:var(--ink4);padding:8px">Sin elementos insertados aún...</div>';
+  document.getElementById('multiNLabel').textContent = N;
+  updateMultiStats(N);
+  renderBigTable(N, {});
+}
+
+function renderBigTable(N, highlights) {
+  const tbl = document.getElementById('bigTable');
+  tbl.innerHTML = '';
+  for (let i = 0; i < N; i++) {
+    const slot = document.createElement('div');
+    slot.className = 'bt-slot';
+    const entry = multiTable[i];
+    let cls = 'bt-slot';
+    let val = '';
+    if (highlights[i] === 'collision') cls += ' col-sl';
+    else if (highlights[i] === 'probe') cls += ' pro-sl';
+    else if (highlights[i] === 'resolved') cls += ' res-sl';
+    else if (entry) cls += ' occ';
+    val = entry ? entry.key : '';
+    slot.className = cls;
+    slot.innerHTML = `<span class="bt-idx">[${i}]</span><span class="bt-val">${val || '—'}</span>`;
+    tbl.appendChild(slot);
+  }
+}
+
+function updateMultiStats(N) {
+  N = N || getMultiN();
+  const free = N - Object.keys(multiTable).length;
+  document.getElementById('stInserted').textContent = multiInserted;
+  document.getElementById('stCollisions').textContent = multiCollisions;
+  document.getElementById('stFree').textContent = free;
+  const load = N > 0 ? Math.round((multiInserted / N) * 100) : 0;
+  document.getElementById('stLoad').textContent = load + '%';
+}
+
+function insertKey() {
+  const k = parseInt(document.getElementById('insertKey').value);
+  if (isNaN(k) || k < 1) { alert('Ingresa una clave válida'); return; }
+  doInsert(k);
+  document.getElementById('insertKey').value = '';
+}
+
+function insertRandom() {
+  const k = Math.floor(Math.random() * 9000) + 1000;
+  doInsert(k);
+}
+
+function doInsert(k) {
+  const N = getMultiN();
+  const method = getMethod();
+  const h0 = k % N;
+  let slot = h0;
+  let probeCount = 0;
+  let wasCollision = false;
+  const highlights = {};
+
+  if (multiTable[h0]) {
+    wasCollision = true;
+    multiCollisions++;
+    highlights[h0] = 'collision';
+
+    if (method === 'none') {
+      addLogEntry(k, h0, null, 'rechazado');
+      renderBigTable(N, highlights);
+      setTimeout(() => renderBigTable(N, {}), 1200);
+      updateMultiStats(N);
+      return;
+    }
+
+    // Find next slot
+    let found = false;
+    for (let i = 1; i <= N; i++) {
+      let probe;
+      if (method === 'linear') probe = (h0 + i) % N;
+      else probe = (h0 + i * i) % N;
+      probeCount++;
+      if (!multiTable[probe]) {
+        slot = probe;
+        highlights[probe] = 'resolved';
+        found = true;
+        break;
+      } else {
+        highlights[probe] = 'probe';
+      }
+    }
+    if (!found) {
+      addLogEntry(k, h0, null, 'tabla llena');
+      updateMultiStats(N);
+      return;
+    }
+  }
+
+  multiTable[slot] = { key: k, original: h0 };
+  multiInserted++;
+  renderBigTable(N, highlights);
+  setTimeout(() => renderBigTable(N, {}), 1500);
+  addLogEntry(k, h0, slot, wasCollision ? 'colision' : 'ok', probeCount);
+  updateMultiStats(N);
+}
+
+function addLogEntry(k, h0, finalSlot, status, probes) {
+  const list = document.getElementById('insertList');
+  // Remove placeholder
+  const placeholder = list.querySelector('div[style]');
+  if (placeholder) placeholder.remove();
+
+  const item = document.createElement('div');
+  let cls = 'insert-item';
+  let statusHtml = '';
+  if (status === 'ok') {
+    cls += ' inserted';
+    statusHtml = `<span class="ins-status ok">✓ [${finalSlot}]</span>`;
+  } else if (status === 'colision') {
+    cls += ' probed';
+    statusHtml = `<span class="ins-status col">⚠ col.[${h0}] → [${finalSlot}] (${probes} sondeo${probes>1?'s':''})</span>`;
+  } else if (status === 'rechazado') {
+    cls += ' collision-item';
+    statusHtml = `<span class="ins-status col">✗ rechazado (slot [${h0}] ocupado)</span>`;
+  } else {
+    cls += ' collision-item';
+    statusHtml = `<span class="ins-status col">✗ tabla llena</span>`;
+  }
+
+  item.className = cls;
+  item.innerHTML = `
+    <span class="ins-key">k = ${k}</span>
+    <span class="ins-arrow">H(${k})%N</span>
+    <span class="ins-addr">[${h0}]</span>
+    ${statusHtml}
+  `;
+  list.insertBefore(item, list.firstChild);
+}
+
+// ── Init ───────────────────────────────────────────────────────────────
+resetMulti();
+buildSmallTable(20, -1, -1, -1);
+document.getElementById('demoKey').addEventListener('keydown', e => { if(e.key==='Enter') runSingleDemo(); });
+document.getElementById('insertKey').addEventListener('keydown', e => { if(e.key==='Enter') insertKey(); });
+</script>
+</body>
+</html>
